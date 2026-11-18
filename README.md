@@ -8,8 +8,6 @@
 # Clean up and shutdown
 # run> kubectl delete -R -f .\k8\
 
-
-
 # terraform Commands:
 
 terraform init
@@ -144,6 +142,16 @@ sg-0a24f18e39d7aac67
 
 # Notes:
 #
+# At the emd of this demo, change DNS from retailstore.stacksimplify.com to skippywarz.com
+#
+# Helm Charts:
+# Per environment, value (dev, prod) files are injected into common templates
+# Basic Helm workflow:
+# Helm chart creation -> hosting -> pulling -> deployment -> release management
+
+# Helm report on resources created by the release.
+# helm status ui --show-resources
+
 Nodes are EC2 machines, and pods are the smallest peice of software that can be installed on them.
 PS C:\Users\krisd\GitHub\real-world-project> kubectl get nodes
 NAME                                       STATUS   ROLES    AGE    VERSION
@@ -167,7 +175,10 @@ ebs-csi-node-vkf9z                    3/3     Running   0          16m
 # TODO:
 # Find a diagram for all .yaml files and how they communicate
 # Create RDS related components using Terraform for RWP.  Then append with snapshot at RWP destroy
-# 
+# A Helm deploy is essentially pulling into a package (template, helper, values)
+# For Helm Charts, typically version is for Helm and appVersion is for Docker images
+# Always set image.repository and image.tag explicitly.
+#
 # Pods are spread accross worker nodes within your EKS cluster
 # You could run multiple containers per pod, but not recommended.  There are some 
 # situations when it might be a good idea though.

@@ -1,0 +1,18 @@
+# Catalog Custom Values
+mysql:
+  create: true # With this option, the chart will create a MySQL database for the 
+               # catalog application. If you want to use an existing MySQL database, 
+               # set this option to false and provide the connection details in 
+               # app.persistence.endpoint section below.
+
+app:
+  persistence:
+    provider: mysql
+    endpoint: ""
+    database: "catalog"
+
+    secret:
+      create: true
+      name: catalog-db
+      username: mydbadmin
+      password: kalyandb101
