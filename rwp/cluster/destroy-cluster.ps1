@@ -37,8 +37,8 @@ $vpcDir  = Join-Path $baseDir "vpc"
 Write-Host "Destroying EKS Cluster (state bucket: $stateBucket)..."
 Push-Location $eksDir
 try {
-    Invoke-Native "terraform" @("init", "-reconfigure", "-backend-config=bucket=$stateBucket") "Terraform init failed in eks"
-    Invoke-Native "terraform" @("destroy", "-auto-approve", "-var=state_bucket=$stateBucket") "Terraform destroy failed in eks"
+    Invoke-Native "terraform" @("init", "-input=false", "-reconfigure", "-backend-config=bucket=$stateBucket") "Terraform init failed in eks"
+    Invoke-Native "terraform" @("destroy", "-input=false", "-auto-approve", "-var=eks_to_vpc_state_bucket=$stateBucket") "Terraform destroy failed in eks"
 }
 finally {
     Pop-Location
@@ -47,8 +47,8 @@ finally {
 Write-Host "`nDestroying VPC (state bucket: $stateBucket)..."
 Push-Location $vpcDir
 try {
-    Invoke-Native "terraform" @("init", "-reconfigure", "-backend-config=bucket=$stateBucket") "Terraform init failed in vpc"
-    Invoke-Native "terraform" @("destroy", "-auto-approve") "Terraform destroy failed in vpc"
+    Invoke-Native "terraform" @("init", "-input=false", "-reconfigure", "-backend-config=bucket=$stateBucket") "Terraform init failed in vpc"
+    Invoke-Native "terraform" @("destroy", "-input=false", "-auto-approve") "Terraform destroy failed in vpc"
 }
 finally {
     Pop-Location

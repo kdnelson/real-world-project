@@ -1,4 +1,4 @@
-variable "state_bucket" {
+variable "eks_to_vpc_state_bucket" {
   type        = string
   description = "Name of the remote S3 bucket where the Terraform state is stored"
 }
@@ -7,9 +7,9 @@ data "terraform_remote_state" "vpc" {
   backend = "s3"
 
   config = {
-    bucket = var.state_bucket                   # Name of the remote S3 bucket where the VPC state is stored
-    key    = "vpc/dev/terraform.tfstate"        # Path to the VPC tfstate file within the bucket
-    region = var.aws_region                     # Region where the S3 bucket exists
+    bucket = var.eks_to_vpc_state_bucket
+    key    = "vpc/dev/terraform.tfstate"
+    region = var.aws_region
   }
 }
 

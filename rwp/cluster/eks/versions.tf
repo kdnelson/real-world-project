@@ -1,8 +1,6 @@
 terraform {
-  # Minimum Terraform CLI version required
   required_version = ">= 1.12.0"
 
-  # Required providers and version constraints
   required_providers {
     aws = {
       source  = "hashicorp/aws"
@@ -22,7 +20,6 @@ terraform {
     }    
   }
 
-  # Remote backend configuration using S3 
   backend "s3" {
     key            = "eks/dev/terraform.tfstate"            
     region         = "us-west-2"                            
@@ -32,6 +29,5 @@ terraform {
 }
 
 provider "aws" {
-  # AWS region to use for all resources (from variables)
   region = var.aws_region
 }

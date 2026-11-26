@@ -75,8 +75,8 @@ $eksDir  = Join-Path $baseDir "eks"
 Write-Host "`nCreating VPC using Terraform..."
 Push-Location $vpcDir
 try {
-    Invoke-Native "terraform" @("init", "-reconfigure", "-backend-config=bucket=$stateBucket") "Terraform init failed in vpc"
-    Invoke-Native "terraform" @("apply", "-auto-approve") "Terraform apply failed in vpc"
+    Invoke-Native "terraform" @("init", "-input=false", "-reconfigure", "-backend-config=bucket=$stateBucket") "Terraform init failed in vpc"
+    Invoke-Native "terraform" @("apply", "-input=false", "-auto-approve") "Terraform apply failed in vpc"
 }
 finally {
     Pop-Location
@@ -85,8 +85,8 @@ finally {
 Write-Host "`nCreating EKS Cluster using Terraform..."
 Push-Location $eksDir
 try {
-    Invoke-Native "terraform" @("init", "-reconfigure", "-backend-config=bucket=$stateBucket") "Terraform init failed in eks"
-    Invoke-Native "terraform" @("apply", "-auto-approve", "-var=state_bucket=$stateBucket") "Terraform apply failed in eks"
+    Invoke-Native "terraform" @("init", "-input=false", "-reconfigure", "-backend-config=bucket=$stateBucket") "Terraform init failed in eks"
+    Invoke-Native "terraform" @("apply", "-input=false", "-auto-approve", "-var=eks_to_vpc_state_bucket=$stateBucket") "Terraform apply failed in eks"
 }
 finally {
     Pop-Location
@@ -95,7 +95,7 @@ finally {
 Write-Host "`nUpdating kubeconfig in $Region..."
 $clusters = "$(aws eks list-clusters --region $Region --query "clusters" --output text)".Trim()
 if ($LASTEXITCODE -eq 0 -and $clusters) {
-    $clusterName = ($clusters -split "\s+")
+    $clusterName = ($clusters -split "\s+")[0]
     Invoke-Native "aws" @("eks", "update-kubeconfig", "--region", $Region, "--name", $clusterName) "Failed to update kubeconfig for $clusterName"
     Invoke-Native "kubectl" @("get", "nodes") "kubectl failed to connect to $clusterName"
 }
