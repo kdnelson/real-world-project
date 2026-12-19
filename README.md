@@ -198,3 +198,37 @@ ebs-csi-node-vkf9z                    3/3     Running   0          16m
 # Headless Service allows pods to be accessed directly by way of DNS name
 # To create a headless service form a Cluster-Ip - define as cluster-ip:none
 # StatefulSets scale up and down the pods in an ordered fashion
+# Auto scalars, ie: not Karpenter, has predefined node and node group sizes that may or may not be large enough for the pods you need to deploy.  Karpenter does this better by creating JIT node sizes - optimizing - needed for your pods. Karpenter can mix and match spot and on-demand instances for the cheapest solution.  Karpenter also consolidates and deprovisiones as needed.
+# Normally and EKS EC2 running instance can be either shared or owned.  However, using karpenter - we must set EC2s to owned
+# Karpenter controller runs as a pod in EKS with EC2 worker nodes (aka: Kubernetes nodes)
+# Standard type IAM EKS policies are for non-node work loads, such as kubctl access
+# When a spot instance, that is in use by Karpenter, is needing to be reclaimed - EB sends a notification.
+# This EB interrupt is then queued for Karpenter to read as it polls the queue.  Karpenter will then spin
+# down and drain the instance and launch a new spot instance
+# EB will also send rebalance suggestions that are then queued.  Karpenter, polling the queue, will read and adapt the cluster as needed
+# EB will add to the queue all instance state changes.  Karpenter will have an opportunity to react accordingly.
+# Using node type selectors is optional but recommended.  Without selectors, you could have nodes running in 
+# either managed or K8 node groups.
+# During horizontal auto scaling, scaling up is aggressive - almost instantly new pods are created.  However, 
+# scaling down is done carfully - often taking 5 minutes to insure needed CPU useage.
+# Within an EKS cluster, not all applications deployed are actively run with Horizontal Pod Autoscaling (HPA).  # Rather, only the applications that have had their pods loaded with an HPA K8 manifest. 
+# Horizontal Pod Autoscaler (HPA) YAML Manifest minReplicas/maxReplicas will always override your CPU min/max settings
+# HPA YAML Manifest designs not only when to scale but also how
+# Topology Spread Constraint (TSC) protect from single point of failure of a node and running pods.  TSC will
+# spread pods across AZs -> Nodes
+
+
+# Spot nodes are best for:
+#
+# CI/CD processes
+# Data processing
+# Batching
+# Stateless webservers
+# Dev/test environments
+# Note: Its best to list as many sizes/types to use as a spot instance with the "value" parameter.
+
+# On-demand nodes are best for:
+#
+# Persistance
+# Any stateful processes
+# Note: Its best to list specific sizes/types to use as an on-demand instance with the "value" parameter.

@@ -18,6 +18,22 @@ function Invoke-Native {
     }
 }
 
+function Get-TfOutput {
+    param([string]$Name)
+    $prevPref = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        $val = & terraform output -raw $Name 2>$null
+        if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($val)) {
+            return "$val".Trim()
+        }
+    }
+    finally {
+        $ErrorActionPreference = $prevPref
+    }
+    return $null
+}
+
 foreach ($tool in @("aws", "terraform", "kubectl", "helm")) {
     if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) {
         throw "Required CLI tool '$tool' was not found in PATH."
@@ -68,9 +84,10 @@ Invoke-Native "helm" @("repo", "add", "eks", $eksRepo, "--force-update") "Failed
 Invoke-Native "helm" @("repo", "add", "secrets-store-csi-driver", $csiRepo, "--force-update") "Failed to add secrets-store-csi-driver Helm repo"
 Invoke-Native "helm" @("repo", "update") "Failed to update Helm repositories"
 
-$baseDir = if ($PSScriptRoot) { $PSScriptRoot } else { $PWD.Path }
-$vpcDir  = Join-Path $baseDir "vpc"
-$eksDir  = Join-Path $baseDir "eks"
+$baseDir       = if ($PSScriptRoot) { $PSScriptRoot } else { $PWD.Path }
+$vpcDir        = Join-Path $baseDir "vpc"
+$eksDir        = Join-Path $baseDir "eks"
+$karpenterDir  = Join-Path $baseDir "karpenter"
 
 Write-Host "`nCreating VPC using Terraform..."
 Push-Location $vpcDir
@@ -92,16 +109,70 @@ finally {
     Pop-Location
 }
 
-Write-Host "`nUpdating kubeconfig in $Region..."
-$clusters = "$(aws eks list-clusters --region $Region --query "clusters" --output text)".Trim()
-if ($LASTEXITCODE -eq 0 -and $clusters) {
-    $clusterName = ($clusters -split "\s+")[0]
-    Invoke-Native "aws" @("eks", "update-kubeconfig", "--region", $Region, "--name", $clusterName) "Failed to update kubeconfig for $clusterName"
-    Invoke-Native "kubectl" @("get", "nodes") "kubectl failed to connect to $clusterName"
+Write-Host "`nDeploying Karpenter infrastructure & controller using Terraform..."
+$prevPref = $ErrorActionPreference
+$ErrorActionPreference = "Continue"
+& helm registry logout public.ecr.aws 2>$null | Out-Null
+$ErrorActionPreference = $prevPref
+
+Push-Location $karpenterDir
+try {
+    Invoke-Native "terraform" @("init", "-input=false", "-reconfigure", "-backend-config=bucket=$stateBucket") "Terraform init failed in karpenter"
+    Invoke-Native "terraform" @(
+        "apply", "-input=false", "-auto-approve",
+        "-var=aws_region=$Region",
+        "-var=karpenter_to_eks_state_bucket=$stateBucket",
+        "-var=karpenter_to_vpc_state_bucket=$stateBucket"
+    ) "Terraform apply failed in karpenter"
+
+    $clusterName           = Get-TfOutput "eks_cluster_name"
+    $karpenterNodeRoleName = Get-TfOutput "karpenter_node_role_name"
 }
-else {
-    throw "No EKS cluster found in $Region to update kubeconfig."
+finally {
+    Pop-Location
+}
+
+if (-not $clusterName) {
+    $clusters = "$(aws eks list-clusters --region $Region --query "clusters" --output text)".Trim()
+    if ($LASTEXITCODE -eq 0 -and $clusters) {
+        $clusterName = ($clusters -split "\s+")[0]
+    }
+    else {
+        throw "No EKS cluster found in $Region."
+    }
+}
+
+Write-Host "`nUpdating kubeconfig for $clusterName in $Region..."
+Invoke-Native "aws" @("eks", "update-kubeconfig", "--region", $Region, "--name", $clusterName) "Failed to update kubeconfig for $clusterName"
+Invoke-Native "kubectl" @("get", "nodes") "kubectl failed to connect to $clusterName"
+
+Write-Host "`nApplying Karpenter EC2NodeClass and NodePool manifests..."
+$yamlFiles = Get-ChildItem -Path $karpenterDir -Filter "*.y*ml"
+
+if (-not $yamlFiles) {
+    throw "No YAML manifest files found in $karpenterDir."
+}
+
+foreach ($file in $yamlFiles) {
+    $content = Get-Content -Path $file.FullName -Raw
+
+    if ($karpenterNodeRoleName) {
+        $content = $content -replace 'role:\s*"?arn:aws:iam::\d+:role/[^"\r\n]+"?', "role: `"$karpenterNodeRoleName`""
+    }
+    $content = $content -replace 'retail-dev-eksdemo1', $clusterName
+
+    $tempFile = Join-Path ([System.IO.Path]::GetTempPath()) "karpenter-rendered-$($file.Name)"
+    try {
+        Set-Content -Path $tempFile -Value $content -Encoding utf8
+        Write-Host "Applying $($file.Name)..."
+        Invoke-Native "kubectl" @("apply", "-f", $tempFile) "Failed to apply $($file.Name)"
+    }
+    finally {
+        if (Test-Path $tempFile) {
+            Remove-Item $tempFile -Force
+        }
+    }
 }
 
 $stopwatch.Stop()
-Write-Host "`nEKS Cluster and VPC creation completed successfully in $($stopwatch.Elapsed.ToString('mm\:ss'))!"
+Write-Host "`nEKS Cluster, VPC, and Karpenter setup completed successfully in $($stopwatch.Elapsed.ToString('mm\:ss'))!"
