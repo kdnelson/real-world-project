@@ -27,19 +27,12 @@ resource "aws_eks_node_group" "private_nodes" {
   # Root volume size for each node (in GiB)
   disk_size = var.node_disk_size
 
-  # Configure auto-scaling limits and defaults
   scaling_config {
-    # Desired number of nodes when the node group is created
-    desired_size = 3
-
-    # Minimum number of nodes allowed
-    min_size = 1
-
-    # Maximum number of nodes the group can scale to
-    max_size = 6
+    desired_size = 5
+    min_size = 3
+    max_size = 8
   }
 
-  # Set the max percentage of nodes that can be unavailable during update
   update_config {
     max_unavailable_percentage = 33
   }
